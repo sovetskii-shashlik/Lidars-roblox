@@ -24,7 +24,7 @@ local MODULES = {
     { key = "3d",     name = "Lidar 3D",         url = "https://github.com/sovetskii-shashlik/Lidars-roblox/raw/main/Lidar-3d.lua" },
     { key = "canvas", name = "Lidar Canvas",     url = "https://github.com/sovetskii-shashlik/Lidars-roblox/raw/main/Lidar-canvas.lua" },
     { key = "draw",   name = "Lidar Draw",   url = "https://github.com/sovetskii-shashlik/Lidars-roblox/raw/main/Lidar-draw.lua" },
-    { key = "mesh",   name = "Lidar Mesh",       url = "https://github.com/sovetskii-shashlik/Lidars-roblox/raw/main/Lidar-mesh.lua" },
+    { key = "path2d",   name = "Lidar Path2D",       url = "https://github.com/sovetskii-shashlik/Lidars-roblox/blob/main/Lidar-Path2D.lua" },
 }
 
 local function addCorner(parent, radius)
