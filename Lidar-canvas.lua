@@ -80,7 +80,11 @@ local function scanTick()
         grid[row] = grid[row] or {}
         if key then
             if col > 0 then link(key, grid[row][col - 1]) end
-            if grid[row - 1] then link(key, grid[row - 1][col]) end
+            if grid[row - 1] then
+                link(key, grid[row - 1][col])
+                if col > 0 then link(key, grid[row - 1][col - 1]) end
+                if col < size - 1 then link(key, grid[row - 1][col + 1]) end
+            end
         end
         grid[row][col] = key
     end
