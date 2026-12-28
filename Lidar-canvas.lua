@@ -1,4 +1,3 @@
---// Lidar Canvas: тот же скан, линии рисуются в одну картинку (EditableImage)
 local player = game.Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local RunService = game:GetService("RunService")
@@ -7,13 +6,13 @@ local CONFIG = {
     CELL_SIZE = 3,
     HALF_FOV = math.rad(35),
     STEP = math.rad(2.2),
-    BUDGET = 100,             -- лучей за тик
-    MAX_DISTANCE = 15000,     -- максимум рэйкаста в Roblox
+    BUDGET = 150,
+    MAX_DISTANCE = 15000,
     MAX_EDGE_DIST = 10,
     STALE_TIME = 4,
     CLEANUP_INTERVAL = 1,
     LINE_COLOR = Color3.new(1, 1, 1),
-    RESOLUTION = 1.6,         -- чёткость холста: меньше значение, меньше лагов
+    RESOLUTION = 1.92,
 }
 
 local env = getgenv and getgenv() or _G
@@ -44,7 +43,6 @@ end
 
 local function link(a, b)
     if not (a and b and a ~= b and points[a] and points[b]) then return end
-    -- вдали точки расходятся шире, поэтому порог растёт с расстоянием
     local far = (points[a].pos - camera.CFrame.Position).Magnitude * CONFIG.STEP * 2.5
     if (points[a].pos - points[b].pos).Magnitude > math.max(CONFIG.MAX_EDGE_DIST, far) then return end
     adj[a][b] = true
@@ -94,7 +92,6 @@ gui.IgnoreGuiInset, gui.ResetOnSpawn, gui.Enabled = true, false, false
 pcall(function() gui.ScreenInsets = Enum.ScreenInsets.None end)
 gui.Parent = player:WaitForChild("PlayerGui")
 
--- одна картинка не больше 1024 пикселей, поэтому экран собирается из плиток
 local tiles, lastVp = {}, nil
 
 local function removeTiles()
@@ -133,7 +130,6 @@ local function ensureTiles(vp)
     return true
 end
 
--- обрезает отрезок по краям холста (алгоритм Лианга-Барски)
 local function clip(x1, y1, x2, y2, maxX, maxY)
     local dx, dy = x2 - x1, y2 - y1
     local t0, t1 = 0, 1
@@ -168,7 +164,6 @@ local function render()
     local vp = camera.ViewportSize
     if not ensureTiles(vp) then return end
     local scale = CONFIG.RESOLUTION
-    -- прозрачный прямоугольник в режиме Overwrite стирает прошлый кадр
     for _, t in ipairs(tiles) do
         t.image:DrawRectangle(Vector2.zero, t.image.Size, Color3.new(), 1, Enum.ImageCombineType.Overwrite)
     end
