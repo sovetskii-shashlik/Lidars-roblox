@@ -12,7 +12,7 @@ local CONFIG = {
     STALE_TIME = 4,
     CLEANUP_INTERVAL = 1,
     LINE_COLOR = Color3.new(1, 1, 1),
-    RESOLUTION = 1.92,
+    RESOLUTION = 1.75,
 }
 
 local env = getgenv and getgenv() or _G
