@@ -3,10 +3,10 @@ local camera = workspace.CurrentCamera
 local RunService = game:GetService("RunService")
 
 local CONFIG = {
-    CELL_SIZE = 3,
-    HALF_FOV = math.rad(35),
-    STEP = math.rad(2.2),
-    BUDGET = 100,
+    CELL_SIZE = 2,
+    HALF_FOV = math.rad(55),
+    STEP = math.rad(1.8),
+    BUDGET = 150,
     MAX_DISTANCE = 15000,
     MAX_EDGE_DIST = 10,
     STALE_TIME = 1.5,
