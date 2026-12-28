@@ -3,18 +3,18 @@ local camera = workspace.CurrentCamera
 local RunService = game:GetService("RunService")
 
 local CONFIG = {
-    CELL_SIZE = 3.5,
-    NEAR_DIST = 4.5,
+    CELL_SIZE = 2,
+    NEAR_DIST = 2,
     HALF_FOV = math.rad(55),
-    STEP = math.rad(2.2),
-    BUDGET = 120,
+    STEP = math.rad(1.5),
+    BUDGET = 225,
     MAX_DISTANCE = 15000,
-    MAX_EDGE_DIST = 10,
-    STALE_TIME = 1.5,
-    CLEANUP_INTERVAL = 0.1,
+    MAX_EDGE_DIST = 5,
+    STALE_TIME = 1,
+    CLEANUP_INTERVAL = 0.0001,
     LINE_COLOR = Color3.fromRGB(0, 170, 140),
-    WIDTH = 0.0015,
-    REBUILD = 0.01,
+    WIDTH = 0.00015,
+    REBUILD = 0.00001,
     LINE_THICKNESS = 1,
     SHIFT = Vector2.new(0, 0),
 }
