@@ -24,6 +24,7 @@ local MODULES = {
     { key = "draw",   name = "Lidar Draw",   url = BASE .. "Lidar-draw.lua" },
     { key = "path2d", name = "Lidar Path2D", url = BASE .. "Lidar-Path2D.lua" },
     { key = "mesh",   name = "Lidar Mesh",   url = BASE .. "Lidar-mesh.lua" },
+    { key = "beam",   name = "Lidar Beam",   url = BASE .. "Lidar-beam.lua" },
 }
 
 local isMinimized = false
