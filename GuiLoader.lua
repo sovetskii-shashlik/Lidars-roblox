@@ -1,4 +1,3 @@
---// Lidar Suite GUI Loader (стиль FE Chat / IPv4 Checker)
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 local HttpService = game:GetService("HttpService")
@@ -21,16 +20,12 @@ local COLOR_NOTIFY_BAD = Color3.fromRGB(255, 100, 100)
 
 local NOTIFY_TIME = 5
 
-----------------------------------------------------------------
--- ЗАГОТОВКИ ССЫЛОК — ВСТАВЬ СВОИ URL СЮДА
-----------------------------------------------------------------
 local MODULES = {
     { key = "3d",     name = "Lidar 3D",         url = "https://example.com/lidar_3d.lua" },
     { key = "canvas", name = "Lidar Canvas",     url = "https://example.com/lidar_canvas.lua" },
     { key = "mesh",   name = "Lidar Mesh x10",   url = "https://example.com/lidar_mesh.lua" },
     { key = "draw",   name = "Lidar Draw",       url = "https://example.com/lidar_draw.lua" },
 }
-----------------------------------------------------------------
 
 local function addCorner(parent, radius)
     local corner = Instance.new("UICorner")
@@ -64,7 +59,6 @@ local function httpGet(url)
     return res
 end
 
----------------------------------------------------------------- GUI
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "LidarLoader"
 screenGui.ResetOnSpawn = false
@@ -278,7 +272,6 @@ local function setStatus(text, color)
     statusLabel.TextColor3 = color or WHITE
 end
 
----------------------------------------------------------------- Модули
 local buttons = {}
 local loading = {}
 
@@ -384,7 +377,6 @@ stopAllBtn.Activated:Connect(function()
     addNotify("[Loader] All stopped", COLOR_NOTIFY_WARN, isMinimized)
 end)
 
----------------------------------------------------------------- Сворачивание / закрытие
 local isMinimized = false
 local originalSize = frame.Size
 local originalTitle = title.Text
@@ -451,11 +443,9 @@ invisibleExpandBtn.MouseButton1Click:Connect(function()
 end)
 
 closeBtn.Activated:Connect(function()
-    -- Полное закрытие: GUI уничтожается. Тулы, которые уже выданы модулями, остаются в Backpack.
     pcall(function() screenGui:Destroy() end)
 end)
 
----------------------------------------------------------------- Запуск
 task.spawn(function()
     task.wait(0.5)
     setStatus("Ready — pick a module", WHITE)
