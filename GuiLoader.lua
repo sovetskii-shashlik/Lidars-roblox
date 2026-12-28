@@ -21,10 +21,10 @@ local COLOR_NOTIFY_BAD = Color3.fromRGB(255, 100, 100)
 local NOTIFY_TIME = 5
 
 local MODULES = {
-    { key = "3d",     name = "Lidar 3D",         url = "https://example.com/lidar_3d.lua" },
-    { key = "canvas", name = "Lidar Canvas",     url = "https://example.com/lidar_canvas.lua" },
-    { key = "mesh",   name = "Lidar Mesh x10",   url = "https://example.com/lidar_mesh.lua" },
-    { key = "draw",   name = "Lidar Draw",       url = "https://example.com/lidar_draw.lua" },
+    { key = "3d",     name = "Lidar 3D",         url = "https://github.com/sovetskii-shashlik/Lidars-roblox/raw/main/Lidar-3d.lua" },
+    { key = "canvas", name = "Lidar Canvas",     url = "https://github.com/sovetskii-shashlik/Lidars-roblox/raw/main/Lidar-canvas.lua" },
+    { key = "draw",   name = "Lidar Draw",   url = "https://github.com/sovetskii-shashlik/Lidars-roblox/raw/main/Lidar-draw.lua" },
+    { key = "mesh",   name = "Lidar Mesh",       url = "https://github.com/sovetskii-shashlik/Lidars-roblox/raw/main/Lidar-mesh.lua" },
 }
 
 local function addCorner(parent, radius)
