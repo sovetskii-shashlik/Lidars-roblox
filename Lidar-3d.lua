@@ -1,4 +1,3 @@
---// Lidar: линии прямо в мире, без Drawing API
 local player = game.Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local RunService = game:GetService("RunService")
@@ -6,11 +5,11 @@ local RunService = game:GetService("RunService")
 local CONFIG = {
     CELL_SIZE = 2,
     STEP = math.rad(1.6),
-    BUDGET = 250,         -- лучей за кадр
-    MAX_EDGE_DIST = 10,   -- вдали этот порог растёт сам
-    NEAR_DIST = 3.5,      -- все точки ближе этого соединяются между собой
-    CHUNK = 32,           -- размер участка мира со своим слоем линий
-    HIDE_AFTER = 1.5,     -- участок не видно столько секунд: убираем
+    BUDGET = 250,
+    MAX_EDGE_DIST = 10,
+    NEAR_DIST = 3.5,
+    CHUNK = 32,
+    HIDE_AFTER = 1.5,
     LINE_COLOR = Color3.new(1, 1, 1),
 }
 
@@ -21,7 +20,6 @@ local points, adj, grid = {}, {}, {}
 local scanIndex, lastClean = 0, 0
 local conn
 
--- линии только дописываются; Clear не вызывается, поэтому мигать нечему
 local chunks = {}
 
 local function chunkAt(pos)
