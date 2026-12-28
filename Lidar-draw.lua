@@ -1,4 +1,3 @@
---// Lidar Draw: первичная система скана и отрисовки + авто-сдвиг
 local player = game.Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local RunService = game:GetService("RunService")
@@ -7,20 +6,19 @@ local CONFIG = {
     CELL_SIZE = 3,
     HALF_FOV = math.rad(35),
     STEP = math.rad(2.2),
-    BUDGET = 100,             -- лучей за тик
-    MAX_DISTANCE = 15000,     -- максимум рэйкаста в Roblox
+    BUDGET = 150,
+    MAX_DISTANCE = 15000,
     MAX_EDGE_DIST = 10,
     STALE_TIME = 4,
     CLEANUP_INTERVAL = 1,
     LINE_COLOR = Color3.new(1, 1, 1),
     LINE_THICKNESS = 1,
-    SHIFT = Vector2.new(0, 0), -- добавка к авто-сдвигу
+    SHIFT = Vector2.new(0, 0),
 }
 
 local env = getgenv and getgenv() or _G
 if env.LidarDrawStop then env.LidarDrawStop() end
 
--- догадка: Drawing сдвинут вниз на верхнюю панель и влево на вырез экрана
 local function autoShift()
     local inset = game:GetService("GuiService"):GetGuiInset()
     local left = 0
@@ -44,7 +42,6 @@ local function autoShift()
     return Vector2.new(left, -inset.Y)
 end
 
--- замер: если Drawing сделан из GUI-объектов, находим пробные линии и читаем их место
 local function measure()
     local roots = { player:WaitForChild("PlayerGui") }
     pcall(function() table.insert(roots, game:GetService("CoreGui")) end)
@@ -81,7 +78,6 @@ local function measure()
         for _, obj in ipairs(added) do
             pcall(function()
                 local s = obj.AbsoluteSize
-                -- похоже на нашу линию: длинная и тонкая
                 if obj:IsA("GuiObject") and s.X > LENGTH * 0.3 and s.X < LENGTH * 3 and s.Y < 10 then
                     result = obj.AbsolutePosition + s / 2 - origin.AbsolutePosition
                     size = s.X / LENGTH
@@ -100,7 +96,6 @@ local function measure()
     if not (seenA and seenB) then return nil end
 
     local scale = Vector2.new((seenB.X - seenA.X) / (b.X - a.X), (seenB.Y - seenA.Y) / (b.Y - a.Y))
-    -- проверка на здравый смысл: масштаб по позициям и по длине должен сходиться
     if scale.X < 0.3 or scale.Y < 0.3 or math.abs(scale.X - (kA + kB) / 2) > 0.2 then return nil end
     return scale, seenA - a * scale
 end
@@ -142,7 +137,6 @@ end
 
 local function link(a, b)
     if not (a and b and a ~= b and points[a] and points[b]) then return end
-    -- вдали точки расходятся шире, поэтому порог растёт с расстоянием
     local far = (points[a].pos - camera.CFrame.Position).Magnitude * CONFIG.STEP * 2.5
     if (points[a].pos - points[b].pos).Magnitude > math.max(CONFIG.MAX_EDGE_DIST, far) then return end
     adj[a][b] = true
