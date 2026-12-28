@@ -193,7 +193,7 @@ local function place(camera, chain, cache)
     for _, key in ipairs(chain.keys) do
         local p = cache[key]
         if not p then
-            p = camera:WorldToViewportPoint(points[key].pos)
+            p = camera:WorldToScreenPoint(points[key].pos) - Vector3.new(root.AbsolutePosition.X, root.AbsolutePosition.Y, 0)
             cache[key] = p
         end
         if p.Z <= 0 then
@@ -237,6 +237,11 @@ end
 local function start()
     if scanConn then return end
     gui.Enabled = true
+    task.defer(function()
+        local inset = game:GetService("GuiService"):GetGuiInset()
+        print("Lidar Path2D замер: слой", root.AbsolutePosition, root.AbsoluteSize,
+            "inset", inset, "экран", workspace.CurrentCamera.ViewportSize)
+    end)
     scanConn = RunService.Heartbeat:Connect(scanTick)
     RunService:BindToRenderStep("LidarPathRender", Enum.RenderPriority.Camera.Value + 1, render)
     renderConn = true
