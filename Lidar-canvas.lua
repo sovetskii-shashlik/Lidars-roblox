@@ -6,11 +6,11 @@ local CONFIG = {
     CELL_SIZE = 3,
     HALF_FOV = math.rad(35),
     STEP = math.rad(2.2),
-    BUDGET = 150,
+    BUDGET = 100,
     MAX_DISTANCE = 15000,
     MAX_EDGE_DIST = 10,
-    STALE_TIME = 4,
-    CLEANUP_INTERVAL = 1,
+    STALE_TIME = 1.5,
+    CLEANUP_INTERVAL = 0.1,
     LINE_COLOR = Color3.new(1, 1, 1),
     RESOLUTION = 1.75,
 }
@@ -51,8 +51,12 @@ end
 
 local function cleanup()
     local now = os.clock()
+    local cam = workspace.CurrentCamera
+    local vp = cam.ViewportSize
     for key, data in pairs(points) do
-        if now - data.t > CONFIG.STALE_TIME then
+        local p = cam:WorldToViewportPoint(data.pos)
+        local outside = p.Z <= 0 or p.X < 0 or p.X > vp.X or p.Y < 0 or p.Y > vp.Y
+        if outside or now - data.t > CONFIG.STALE_TIME then
             for n in pairs(adj[key]) do
                 if adj[n] then adj[n][key] = nil end
             end
