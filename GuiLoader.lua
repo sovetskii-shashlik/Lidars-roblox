@@ -26,6 +26,10 @@ local MODULES = {
     { key = "mesh",   name = "Lidar Mesh",   url = BASE .. "Lidar-mesh.lua" },
     { key = "beam",   name = "Lidar Beam",   url = BASE .. "Lidar-beam.lua" },
     { key = "frame", name = "Lidar Frame", url = BASE .. "Lidar-Frame.lua" },
+    { key = "cylinder", name = "Lidar Cylinder", url = BASE .. "Lidar-cylinder.lua" },
+    { key = "box",      name = "Lidar Box",      url = BASE .. "Lidar-box.lua" },
+    { key = "neon",     name = "Lidar Neon",     url = BASE .. "Lidar-neon.lua" },
+    { key = "trail",    name = "Lidar Trail",    url = BASE .. "Lidar-trail.lua" },
 }
 
 local isMinimized = false
