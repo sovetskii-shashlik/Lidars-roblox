@@ -12,8 +12,8 @@ local CONFIG = {
     CLEANUP_INTERVAL = 0.0001,
     LINE_COLOR = Color3.fromRGB(0, 170, 140),
     WIDTH = 0.0007,
-    CHUNK = 66,
-    JOBS = 20,
+    CHUNK = 38,
+    JOBS = 10,
 }
 
 local env = getgenv and getgenv() or _G
