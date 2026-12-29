@@ -5,15 +5,15 @@ local RunService = game:GetService("RunService")
 local CONFIG = {
     CELL_SIZE = 1.8,
     STEP = math.rad(1.8),
-    BUDGET = 250,
+    BUDGET = 320,
     MAX_EDGE_DIST = 10,
     DIAGONALS = true,
-    STALE_TIME = 2,
+    STALE_TIME = 1,
     CLEANUP_INTERVAL = 0.0001,
     LINE_COLOR = Color3.fromRGB(0, 170, 140),
     WIDTH = 0.0007,
-    CHUNK = 32,
-    JOBS = 8,
+    CHUNK = 66,
+    JOBS = 20,
 }
 
 local env = getgenv and getgenv() or _G
