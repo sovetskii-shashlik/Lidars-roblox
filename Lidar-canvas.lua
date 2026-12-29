@@ -3,12 +3,11 @@ local camera = workspace.CurrentCamera
 local RunService = game:GetService("RunService")
 
 local CONFIG = {
-    CELL_SIZE = 2,
-    HALF_FOV = math.rad(55),
-    STEP = math.rad(2),
-    BUDGET = 300,
-    MAX_DISTANCE = 15000,
-    MAX_EDGE_DIST = 5,
+    CELL_SIZE = 1.8,
+    STEP = math.rad(1.8),
+    BUDGET = 250,
+    MAX_EDGE_DIST = 10,
+    DIAGONALS = true,
     STALE_TIME = 1,
     CLEANUP_INTERVAL = 0.001,
     LINE_COLOR = Color3.new(1, 1, 1),
@@ -19,34 +18,94 @@ local env = getgenv and getgenv() or _G
 if env.LidarCanvasStop then env.LidarCanvasStop() end
 
 local points, adj, grid = {}, {}, {}
-local size = math.floor((2 * CONFIG.HALF_FOV) / CONFIG.STEP)
 local scanIndex, lastClean = 0, 0
-local scanConn, renderConn
+local scanConn
 
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
 
-local function touchPoint(pos)
+
+local function touchPoint(pos, normal)
     local c = CONFIG.CELL_SIZE
-    local key = math.floor(pos.X / c + 0.5) .. "_"
-        .. math.floor(pos.Y / c + 0.5) .. "_"
-        .. math.floor(pos.Z / c + 0.5)
-    if points[key] then
-        points[key].t = os.clock()
-    else
-        points[key] = { pos = pos, t = os.clock() }
+    local x = math.floor(pos.X / c + 0.5)
+    local y = math.floor(pos.Y / c + 0.5)
+    local z = math.floor(pos.Z / c + 0.5)
+    local key = x .. "_" .. y .. "_" .. z
+    local point = points[key]
+    if not point then
+        local center = Vector3.new(x, y, z) * c
+        local snapped = center - normal * (center - pos):Dot(normal)
+        if (snapped - pos).Magnitude > c then snapped = pos end
+        point = { pos = snapped, normal = normal, x = x, y = y, z = z }
+        points[key] = point
         adj[key] = {}
     end
+    point.t = os.clock()
     return key
+end
+
+local function draw()
+    return true
 end
 
 local function link(a, b)
     if not (a and b and a ~= b and points[a] and points[b]) then return end
-    local far = (points[a].pos - camera.CFrame.Position).Magnitude * CONFIG.STEP * 2.5
-    if (points[a].pos - points[b].pos).Magnitude > math.max(CONFIG.MAX_EDGE_DIST, far) then return end
-    adj[a][b] = true
-    adj[b][a] = true
+    if adj[a][b] then return end
+    local from, to = points[a].pos, points[b].pos
+    local far = (from - camera.CFrame.Position).Magnitude * CONFIG.STEP * 2.5
+    if (from - to).Magnitude > math.max(CONFIG.MAX_EDGE_DIST, far) then return end
+    local object = draw(a, b)
+    adj[a][b] = object
+    adj[b][a] = object
+end
+
+local DIRECTIONS = {
+    { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 },
+}
+
+local DIAGONALS = {}
+for _, a in ipairs({ -1, 1 }) do
+    for _, b in ipairs({ -1, 1 }) do
+        table.insert(DIAGONALS, { a, b, 0 })
+        table.insert(DIAGONALS, { a, 0, b })
+        table.insert(DIAGONALS, { 0, a, b })
+    end
+end
+
+local function linkAxes(key)
+    local p = points[key]
+    for _, d in ipairs(DIRECTIONS) do
+        for step = 1, 2 do
+            local other = (p.x + d[1] * step) .. "_" .. (p.y + d[2] * step) .. "_" .. (p.z + d[3] * step)
+            local q = points[other]
+            if q then
+                local delta = q.pos - p.pos
+                if delta.Magnitude < 3 or math.abs(delta:Dot(p.normal)) < 0.8 then
+                    link(key, other)
+                end
+                break
+            end
+        end
+    end
+    if not CONFIG.DIAGONALS then return end
+    for _, d in ipairs(DIAGONALS) do
+        local other = (p.x + d[1]) .. "_" .. (p.y + d[2]) .. "_" .. (p.z + d[3])
+        local q = points[other]
+        if q and math.abs((q.pos - p.pos):Dot(p.normal)) < 0.6 then
+            link(key, other)
+        end
+    end
+end
+
+local function removePoint(key)
+    for n, object in pairs(adj[key]) do
+        if typeof(object) ~= "boolean" then object:Destroy() end
+        if adj[n] then adj[n][key] = nil end
+    end
+    local att = points[key].att
+    if att then att:Destroy() end
+    adj[key], points[key] = nil, nil
 end
 
 local function cleanup()
@@ -57,10 +116,7 @@ local function cleanup()
         local p = cam:WorldToViewportPoint(data.pos)
         local outside = p.Z <= 0 or p.X < 0 or p.X > vp.X or p.Y < 0 or p.Y > vp.Y
         if outside or now - data.t > CONFIG.STALE_TIME then
-            for n in pairs(adj[key]) do
-                if adj[n] then adj[n][key] = nil end
-            end
-            adj[key], points[key] = nil, nil
+            removePoint(key)
         end
     end
 end
@@ -68,23 +124,30 @@ end
 local function scanTick()
     camera = workspace.CurrentCamera
     params.FilterDescendantsInstances = { player.Character }
-    local base = camera.CFrame
+    local origin = camera.CFrame.Position
+    local rx, ry = camera.CFrame:ToOrientation()
+    local angle = CONFIG.STEP
+    rx = math.floor(rx / angle + 0.5) * angle
+    ry = math.floor(ry / angle + 0.5) * angle
+    local vp = camera.ViewportSize
+    local halfV = math.rad(camera.FieldOfView) / 2
+    local halfH = math.atan(math.tan(halfV) * vp.X / vp.Y)
+    local rows = math.ceil(2 * halfV / angle)
+    local cols = math.ceil(2 * halfH / angle)
     for _ = 1, CONFIG.BUDGET do
-        local row, col = math.floor(scanIndex / size), scanIndex % size
-        scanIndex = (scanIndex + 1) % (size * size)
+        scanIndex = scanIndex % (rows * cols)
+        local row, col = math.floor(scanIndex / cols), scanIndex % cols
+        scanIndex += 1
 
-        local rot = CFrame.Angles((row - size / 2) * CONFIG.STEP, (col - size / 2) * CONFIG.STEP, 0)
-        local hit = workspace:Raycast(base.Position, (base * rot).LookVector * CONFIG.MAX_DISTANCE, params)
-        local key = hit and touchPoint(hit.Position) or nil
+        local dir = CFrame.fromOrientation(rx + (row - rows // 2) * angle, ry + (col - cols // 2) * angle, 0).LookVector
+        local hit = workspace:Raycast(origin, dir * 15000, params)
+        local key = hit and touchPoint(hit.Position, hit.Normal) or nil
 
         grid[row] = grid[row] or {}
         if key then
-            if col > 0 then link(key, grid[row][col - 1]) end
-            if grid[row - 1] then
-                link(key, grid[row - 1][col])
-                if col > 0 then link(key, grid[row - 1][col - 1]) end
-                if col < size - 1 then link(key, grid[row - 1][col + 1]) end
-            end
+            linkAxes(key)
+            if hit.Distance > 90 and col > 0 then link(key, grid[row][col - 1]) end
+            if hit.Distance > 90 and grid[row - 1] then link(key, grid[row - 1][col]) end
         end
         grid[row][col] = key
     end
@@ -159,31 +222,29 @@ local function clip(x1, y1, x2, y2, maxX, maxY)
 end
 
 local function render()
-    local cache = {}
-    local function project(key)
-        local p = cache[key]
-        if not p then
-            p = workspace.CurrentCamera:WorldToViewportPoint(points[key].pos)
-            cache[key] = p
-        end
-        return p
-    end
-    camera = workspace.CurrentCamera
-    local vp = camera.ViewportSize
-    if not ensureTiles(vp) then return end
+    if not ensureTiles(workspace.CurrentCamera.ViewportSize) then return end
     local scale = CONFIG.RESOLUTION
     for _, t in ipairs(tiles) do
         t.image:DrawRectangle(Vector2.zero, t.image.Size, Color3.new(), 1, Enum.ImageCombineType.Overwrite)
     end
+    local cam = workspace.CurrentCamera
+    local cache = {}
+    local function project(key)
+        local p = cache[key]
+        if not p then
+            p = cam:WorldToViewportPoint(points[key].pos)
+            cache[key] = p
+        end
+        return p
+    end
     for key in pairs(points) do
         for n in pairs(adj[key]) do
             if key < n and points[n] then
-                local a = project(key)
-                local b = project(n)
+                local a, b = project(key), project(n)
                 if a.Z > 0 and b.Z > 0 then
-                    local x1, y1, x2, y2 = a.X * scale, a.Y * scale, b.X * scale, b.Y * scale
                     for _, t in ipairs(tiles) do
-                        local from, to = clip(x1 - t.x, y1 - t.y, x2 - t.x, y2 - t.y, t.w - 1, t.h - 1)
+                        local from, to = clip(a.X * scale - t.x, a.Y * scale - t.y,
+                            b.X * scale - t.x, b.Y * scale - t.y, t.w - 1, t.h - 1)
                         if from then
                             t.image:DrawLine(from, to, CONFIG.LINE_COLOR, 0, Enum.ImageCombineType.Overwrite)
                         end
@@ -196,15 +257,17 @@ end
 
 local function start()
     if scanConn then return end
-    gui.Enabled = true
     scanConn = RunService.Heartbeat:Connect(scanTick)
-    renderConn = RunService.RenderStepped:Connect(render)
+    gui.Enabled = true
+    RunService:BindToRenderStep("LidarCanvasRender", Enum.RenderPriority.Camera.Value + 1, render)
 end
 
 local function stop()
     if scanConn then scanConn:Disconnect() scanConn = nil end
-    if renderConn then renderConn:Disconnect() renderConn = nil end
+    RunService:UnbindFromRenderStep("LidarCanvasRender")
     gui.Enabled = false
+    for key in pairs(points) do removePoint(key) end
+    table.clear(grid)
 end
 
 local tool = Instance.new("Tool")
@@ -222,7 +285,7 @@ end)
 env.LidarCanvasStop = function()
     stop()
     respawn:Disconnect()
+    tool:Destroy()
     removeTiles()
     gui:Destroy()
-    tool:Destroy()
 end
