@@ -12,7 +12,7 @@ local CONFIG = {
     CLEANUP_INTERVAL = 0.0001,
     LINE_COLOR = Color3.fromRGB(0, 170, 140),
     WIDTH = 0.0007,
-    CHUNK = 24,
+    CHUNK = 32,
     JOBS = 8,
 }
 
