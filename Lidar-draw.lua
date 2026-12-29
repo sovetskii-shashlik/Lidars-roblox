@@ -100,12 +100,18 @@ local function measure()
     return scale, seenA - a * scale
 end
 
-local ok, scale, offset = pcall(measure)
-if ok and scale then
-    print("Lidar Draw: замер удался, scale:", scale, "offset:", offset)
+local scale, offset = Vector2.new(1, 1), Vector2.zero
+if env.DrawingOriginal then
+    print("Lidar Draw: найден фиксер Drawing, своя поправка выключена")
 else
-    scale, offset = Vector2.new(1, 1), -autoShift()
-    print("Lidar Draw: замер не вышел, беру отступы экрана, offset:", offset)
+    local ok, measuredScale, measuredOffset = pcall(measure)
+    if ok and measuredScale then
+        scale, offset = measuredScale, measuredOffset
+        print("Lidar Draw: замер удался, scale:", scale, "offset:", offset)
+    else
+        offset = -autoShift()
+        print("Lidar Draw: замер не вышел, беру отступы экрана, offset:", offset)
+    end
 end
 
 local function fix(x, y)
