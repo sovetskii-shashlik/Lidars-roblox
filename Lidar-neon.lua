@@ -1,26 +1,25 @@
---// Lidar Neon: линии из неоновые детали
 local player = game.Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local RunService = game:GetService("RunService")
 
 local CONFIG = {
-    CELL_SIZE = 3.5,
-    NEAR_DIST = 4.5,          -- все точки ближе этого соединяются
-    HALF_FOV = math.rad(35),
-    STEP = math.rad(2.2),
-    BUDGET = 120,             -- лучей за тик
-    MAX_DISTANCE = 15000,     -- максимум рэйкаста в Roblox
+    CELL_SIZE = 2,
+    NEAR_DIST = 4,
+    HALF_FOV = math.rad(55),
+    STEP = math.rad(1.8),
+    BUDGET = 250,
+    MAX_DISTANCE = 15000,
     MAX_EDGE_DIST = 10,
-    STALE_TIME = 1.5,
+    STALE_TIME = 4,
     CLEANUP_INTERVAL = 0.1,
-    WIDTH = 0.0025,           -- толщина луча, растёт с расстоянием
-    NEAR_DIST = 3.5,          -- все точки ближе этого соединяются
-    MAX_BEAMS = 2000,         -- больше объектов телефону тяжело
+    WIDTH = 0.0025,
+    NEAR_DIST = 2,
+    MAX_BEAMS = 2000,
     NEAR_COLOR = Color3.fromRGB(255, 60, 60),
     FAR_COLOR = Color3.fromRGB(60, 140, 255),
-    FAR_DIST = 100,           -- с этого расстояния луч полностью "дальнего" цвета
+    FAR_DIST = 100,
     LINE_THICKNESS = 1,
-    SHIFT = Vector2.new(0, 0), -- добавка к авто-сдвигу
+    SHIFT = Vector2.new(0, 0),
 }
 
 local env = getgenv and getgenv() or _G
@@ -51,11 +50,10 @@ end
 
 local beamCount = 0
 
--- одна точка крепления на точку, общая для всех её лучей
 local function attachmentOf(data)
     if not data.att then
         local att = Instance.new("Attachment")
-        att.Position = data.pos -- Terrain стоит в нуле, так что это мировые координаты
+        att.Position = data.pos
         att.Parent = workspace.Terrain
         data.att = att
     end
@@ -64,7 +62,6 @@ end
 
 local function link(a, b)
     if not (a and b and a ~= b and points[a] and points[b]) then return end
-    -- вдали точки расходятся шире, поэтому порог растёт с расстоянием
     local far = (points[a].pos - camera.CFrame.Position).Magnitude * CONFIG.STEP * 2.5
     if (points[a].pos - points[b].pos).Magnitude > math.max(CONFIG.MAX_EDGE_DIST, far) then return end
     if adj[a][b] then return end
@@ -73,7 +70,7 @@ local function link(a, b)
     local dist = (points[a].pos - camera.CFrame.Position).Magnitude
     local from, to = points[a].pos, points[b].pos
     local width = math.clamp(dist * CONFIG.WIDTH, 0.04, 0.8)
-    local length = (to - from).Magnitude + width -- внахлёст, чтобы на стыках не было щелей
+    local length = (to - from).Magnitude + width
     local color = CONFIG.NEAR_COLOR:Lerp(CONFIG.FAR_COLOR, math.min(dist / CONFIG.FAR_DIST, 1))
     local middle = CFrame.lookAt((from + to) / 2, to)
     local beam = Instance.new("Part")
@@ -89,7 +86,6 @@ local function link(a, b)
     beamCount += 1
 end
 
--- как в 3D: новая точка соединяется со всеми соседними
 local function linkNear(key)
     local p = points[key]
     if p.near then return end
@@ -166,7 +162,6 @@ end
 local function stop()
     if scanConn then scanConn:Disconnect() scanConn = nil end
     for _, data in pairs(points) do
-        -- вместе с точкой крепления убираем и её лучи
         if data.att then data.att:Destroy() end
     end
     for _, list in pairs(adj) do
