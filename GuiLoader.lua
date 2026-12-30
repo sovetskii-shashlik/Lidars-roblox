@@ -31,6 +31,7 @@ local MODULES = {
     { key = "neon",     name = "Lidar Neon",     url = BASE .. "Lidar-neon.lua" },
     { key = "trail",    name = "Lidar Trail",    url = BASE .. "Lidar-trail.lua" },
     { key = "cone",    name = "Lidar Cone",    url = BASE .. "Lidar-cone.lua" },
+    { key = "viewport", name = "Lidar Viewport", url = BASE .. "Lidar-viewport.lua" },
 }
 
 local isMinimized = false
