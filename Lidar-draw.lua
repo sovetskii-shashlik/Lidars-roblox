@@ -407,28 +407,58 @@ local function render()
     end
     local function segment(from, to)
         local a, b = project(from), project(to)
-        if a.Z > 0 and b.Z > 0 then
-            used += 1
-            local line = pool[used]
-            if not line then
-                line = Drawing.new("Line")
-                line.Color = CONFIG.LINE_COLOR
-                line.Thickness = CONFIG.LINE_THICKNESS
-                pool[used] = line
-            end
-            line.From = mapPoint(a)
-            line.To = mapPoint(b)
-            line.Visible = true
+        if a.Z <= 0 or b.Z <= 0 then return end
+        if (a.X < 0 and b.X < 0) or (a.X > vp.X and b.X > vp.X)
+            or (a.Y < 0 and b.Y < 0) or (a.Y > vp.Y and b.Y > vp.Y) then
+            return
         end
+        used += 1
+        local line = pool[used]
+        if not line then
+            line = Drawing.new("Line")
+            line.Color = CONFIG.LINE_COLOR
+            line.Thickness = CONFIG.LINE_THICKNESS
+            pool[used] = line
+        end
+        line.From = mapPoint(a)
+        line.To = mapPoint(b)
+        line.Visible = true
     end
-    for key in pairs(points) do
+
+    -- мир поделён на кубы: куб вне поля зрения отсекается одной проверкой
+    local SIZE, RADIUS = 16, 26
+    local tanH = tanV * aspect
+    local padX, padY = RADIUS * math.sqrt(1 + tanH * tanH), RADIUS * math.sqrt(1 + tanV * tanV)
+    local seen = {}
+    local function inView(point)
+        local id = point.block
+        if not id then
+            local p = point.pos
+            id = Vector3.new(p.X // SIZE, p.Y // SIZE, p.Z // SIZE)
+            point.block = id
+        end
+        local result = seen[id]
+        if result == nil then
+            local v = cf:PointToObjectSpace((id + Vector3.one * 0.5) * SIZE)
+            local z = -v.Z
+            result = z > -RADIUS
+                and math.abs(v.X) <= math.max(z, 0) * tanH + padX
+                and math.abs(v.Y) <= math.max(z, 0) * tanV + padY
+            seen[id] = result
+        end
+        return result
+    end
+
+    for key, point in pairs(points) do
+        local mine = inView(point)
         for n, object in pairs(adj[key]) do
-            if object and key < n and points[n] then
+            local other = points[n]
+            if object and key < n and other and (mine or inView(other)) then
                 if object == true then
-                    segment(points[key].pos, points[n].pos)
+                    segment(point.pos, other.pos)
                 else
-                    segment(points[key].pos, object.corner)
-                    segment(object.corner, points[n].pos)
+                    segment(point.pos, object.corner)
+                    segment(object.corner, other.pos)
                 end
             end
         end
