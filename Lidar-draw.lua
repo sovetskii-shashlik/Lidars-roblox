@@ -12,7 +12,6 @@ local CONFIG = {
     CLEANUP_INTERVAL = 0.001,
     LINE_COLOR = Color3.new(1, 1, 1),
     LINE_THICKNESS = 1,
-    SHIFT = Vector2.new(0, 0),
     RELINK = 0.5,
     CHECKS = 150,
     EDGES = true,
@@ -111,104 +110,6 @@ local function fits(a, b)
     checks -= 1
     local mid = p.pos + delta / 2
     return (surfaceAt(mid, p.normal) or surfaceAt(mid, q.normal)) ~= nil
-end
-
-local function autoShift()
-    local inset = game:GetService("GuiService"):GetGuiInset()
-    local left = 0
-    pcall(function()
-        local function probe(mode)
-            local gui = Instance.new("ScreenGui")
-            gui.ScreenInsets = mode
-            local frame = Instance.new("Frame")
-            frame.Size, frame.BackgroundTransparency = UDim2.fromScale(1, 1), 1
-            frame.Parent = gui
-            gui.Parent = player:WaitForChild("PlayerGui")
-            return gui, frame
-        end
-        local g1, full = probe(Enum.ScreenInsets.None)
-        local g2, safe = probe(Enum.ScreenInsets.DeviceSafeInsets)
-        task.wait(0.2)
-        left = safe.AbsolutePosition.X - full.AbsolutePosition.X
-        g1:Destroy()
-        g2:Destroy()
-    end)
-    return Vector2.new(left, -inset.Y)
-end
-
-local function measure()
-    local roots = { player:WaitForChild("PlayerGui") }
-    pcall(function() table.insert(roots, game:GetService("CoreGui")) end)
-    pcall(function() table.insert(roots, gethui()) end)
-
-    local ref = Instance.new("ScreenGui")
-    ref.IgnoreGuiInset = true
-    pcall(function() ref.ScreenInsets = Enum.ScreenInsets.None end)
-    local origin = Instance.new("Frame")
-    origin.BackgroundTransparency, origin.Size = 1, UDim2.fromScale(1, 1)
-    origin.Parent = ref
-    ref.Parent = roots[1]
-
-    local vp = workspace.CurrentCamera.ViewportSize
-    local LENGTH = 200
-
-    local function probe(at)
-        local added, conns = {}, {}
-        for _, root in ipairs(roots) do
-            pcall(function()
-                table.insert(conns, root.DescendantAdded:Connect(function(obj)
-                    table.insert(added, obj)
-                end))
-            end)
-        end
-        local line = Drawing.new("Line")
-        line.Thickness, line.Color = 2, Color3.new(1, 0, 0)
-        line.From = at - Vector2.new(LENGTH / 2, 0)
-        line.To = at + Vector2.new(LENGTH / 2, 0)
-        line.Visible = true
-        task.wait(0.2)
-
-        local result, size
-        for _, obj in ipairs(added) do
-            pcall(function()
-                local s = obj.AbsoluteSize
-                if obj:IsA("GuiObject") and s.X > LENGTH * 0.3 and s.X < LENGTH * 3 and s.Y < 10 then
-                    result = obj.AbsolutePosition + s / 2 - origin.AbsolutePosition
-                    size = s.X / LENGTH
-                end
-            end)
-        end
-        for _, c in ipairs(conns) do c:Disconnect() end
-        line:Remove()
-        return result, size
-    end
-
-    local a, b = vp * 0.25, vp * 0.75
-    local seenA, kA = probe(a)
-    local seenB, kB = probe(b)
-    ref:Destroy()
-    if not (seenA and seenB) then return nil end
-
-    local scale = Vector2.new((seenB.X - seenA.X) / (b.X - a.X), (seenB.Y - seenA.Y) / (b.Y - a.Y))
-    if scale.X < 0.3 or scale.Y < 0.3 or math.abs(scale.X - (kA + kB) / 2) > 0.2 then return nil end
-    return scale, seenA - a * scale
-end
-
-local scale, offset = Vector2.new(1, 1), Vector2.zero
-if env.DrawingOriginal then
-    print("Lidar Draw: найден фиксер Drawing, своя поправка выключена")
-else
-    local ok, s, o = pcall(measure)
-    if ok and s then
-        scale, offset = s, o
-    else
-        offset = -autoShift()
-    end
-    print("Lidar Draw: scale", scale, "offset", offset)
-end
-
-local function fix(x, y)
-    return (Vector2.new(x, y) - offset) / scale + CONFIG.SHIFT
 end
 
 local pool = {}
@@ -452,7 +353,7 @@ local function render()
                 line.Thickness = CONFIG.LINE_THICKNESS
                 pool[used] = line
             end
-            line.From, line.To = fix(a.X, a.Y), fix(b.X, b.Y)
+            line.From, line.To = Vector2.new(a.X, a.Y), Vector2.new(b.X, b.Y)
             line.Visible = true
         end
     end
