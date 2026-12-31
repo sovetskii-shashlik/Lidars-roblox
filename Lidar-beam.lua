@@ -31,12 +31,13 @@ local scanIndex, lastClean = 0, 0
 local checks, spare = 0, 0
 local scanConn
 
+local raycast = workspace.Raycast
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.RespectCanCollide = true
 
 local function surfaceAt(pos, n)
-    return workspace:Raycast(pos + n * CONFIG.SURFACE, -n * CONFIG.SURFACE * 2, params)
+    return raycast(workspace, pos + n * CONFIG.SURFACE, -n * CONFIG.SURFACE * 2, params)
 end
 
 local function cellId(x, y, z)
@@ -114,10 +115,17 @@ local function fits(a, b)
     return (surfaceAt(mid, p.normal) or surfaceAt(mid, q.normal)) ~= nil
 end
 
+local freeBeams, freeAtts = {}, {}
+
 local function attachmentAt(pos)
-    local att = Instance.new("Attachment")
-    att.Position = pos
-    att.Parent = workspace.Terrain
+    local att = table.remove(freeAtts)
+    if att then
+        att.Position = pos
+    else
+        att = Instance.new("Attachment")
+        att.Position = pos
+        att.Parent = workspace.Terrain
+    end
     return att
 end
 
@@ -129,29 +137,43 @@ end
 local function beam(first, second)
     local dist = (first.Position - camera.CFrame.Position).Magnitude
     local color = CONFIG.NEAR_COLOR:Lerp(CONFIG.FAR_COLOR, math.min(dist / CONFIG.FAR_DIST, 1))
-    local line = Instance.new("Beam")
+    local line = table.remove(freeBeams)
+    local isNew = not line
+    if isNew then
+        line = Instance.new("Beam")
+        line.Transparency = NumberSequence.new(0)
+        line.LightEmission, line.LightInfluence = 1, 0
+        line.FaceCamera, line.Segments, line.ZOffset = true, 1, 0.3
+    end
     line.Attachment0, line.Attachment1 = first, second
     line.Width0, line.Width1 = dist * CONFIG.WIDTH, dist * CONFIG.WIDTH
     line.Color = ColorSequence.new(color)
-    line.Transparency = NumberSequence.new(0)
-    line.LightEmission, line.LightInfluence = 1, 0
-    line.FaceCamera, line.Segments, line.ZOffset = true, 1, 0.3
-    line.Parent = workspace.Terrain
+    if isNew then
+        line.Parent = workspace.Terrain
+    else
+        line.Enabled = true
+    end
     return line
+end
+
+local function freeBeam(line)
+    line.Enabled = false
+    table.insert(freeBeams, line)
+end
+
+local function release(self)
+    freeBeam(self.one)
+    if self.two then
+        freeBeam(self.two)
+        table.insert(freeAtts, self.middle)
+    end
 end
 
 local function draw(a, b, corner)
     local first, second = attachmentOf(points[a]), attachmentOf(points[b])
-    if not corner then return beam(first, second) end
+    if not corner then return { one = beam(first, second), Destroy = release } end
     local middle = attachmentAt(corner)
-    local one, two = beam(first, middle), beam(middle, second)
-    return {
-        Destroy = function()
-            one:Destroy()
-            two:Destroy()
-            middle:Destroy()
-        end,
-    }
+    return { one = beam(first, middle), two = beam(middle, second), middle = middle, Destroy = release }
 end
 
 local function link(a, b)
@@ -174,7 +196,7 @@ local function removePoint(key)
         if adj[n] then adj[n][key] = nil end
     end
     local point = points[key]
-    if point.att then point.att:Destroy() end
+    if point.att then table.insert(freeAtts, point.att) end
     local list = point.cell and cells[point.cell]
     if list then
         list[point.face] = nil
@@ -284,7 +306,7 @@ local function findEdge(a, b, origin)
     local best, low, high = a.hit, a.dir, b.dir
     for _ = 1, CONFIG.EDGE_STEPS do
         local mid = (low + high).Unit
-        local hit = workspace:Raycast(origin, mid * 15000, params)
+        local hit = raycast(workspace, origin, mid * 15000, params)
         spare -= 1
         if samePlane(best, hit) then
             best, low = hit, mid
@@ -346,7 +368,7 @@ local function scanTick()
         scanIndex += 1
 
         local dir = CFrame.fromOrientation(rx + (row - rows // 2) * s, ry + (col - cols // 2) * s, 0).LookVector
-        local hit = workspace:Raycast(origin, dir * 15000, params)
+        local hit = raycast(workspace, origin, dir * 15000, params)
         if CONFIG.EDGES then detail(row, col, hit, dir, origin) end
         local key = hit and touchPoint(hit.Position, hit.Normal) or nil
 
@@ -398,4 +420,6 @@ env.LidarBeamStop = function()
     stop()
     respawn:Disconnect()
     tool:Destroy()
+    for _, line in ipairs(freeBeams) do line:Destroy() end
+    for _, att in ipairs(freeAtts) do att:Destroy() end
 end
