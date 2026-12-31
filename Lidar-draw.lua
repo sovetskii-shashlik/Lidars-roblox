@@ -12,6 +12,10 @@ local CONFIG = {
     CLEANUP_INTERVAL = 0.001,
     LINE_COLOR = Color3.new(1, 1, 1),
     LINE_THICKNESS = 1,
+    MANUAL_PROJECTION = true,
+    AUTO_FIX = true,
+    SHIFT = Vector2.new(0, 0),
+    SCALE = Vector2.new(1, 1),
     RELINK = 0.5,
     CHECKS = 150,
     EDGES = true,
@@ -330,17 +334,76 @@ local function scanTick()
     end
 end
 
+local autoOffset = Vector2.zero
+local diagDone = false
+
+local function measureOffset()
+    local inset = game:GetService("GuiService"):GetGuiInset()
+    local dy = CONFIG.MANUAL_PROJECTION and 0 or -inset.Y
+    autoOffset = Vector2.new(0, dy)
+    local left = 0
+    pcall(function()
+        local function probe(mode)
+            local gui = Instance.new("ScreenGui")
+            gui.ScreenInsets = mode
+            local frame = Instance.new("Frame")
+            frame.Size, frame.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+            frame.Parent = gui
+            gui.Parent = player:WaitForChild("PlayerGui")
+            return gui, frame
+        end
+        local g1, full = probe(Enum.ScreenInsets.None)
+        local g2, safe = probe(Enum.ScreenInsets.DeviceSafeInsets)
+        task.wait(0.2)
+        left = safe.AbsolutePosition.X - full.AbsolutePosition.X
+        g1:Destroy()
+        g2:Destroy()
+    end)
+    autoOffset = Vector2.new(left, dy)
+    print("Lidar Draw: авто-сдвиг", autoOffset)
+end
+
+if CONFIG.AUTO_FIX then
+    task.spawn(measureOffset)
+end
+
 local function render()
     local used = 0
     local cam = workspace.CurrentCamera
+    local offset = autoOffset + CONFIG.SHIFT
+    local function mapPoint(p)
+        return Vector2.new(p.X * CONFIG.SCALE.X, p.Y * CONFIG.SCALE.Y) + offset
+    end
     local cache = {}
+    local cf, vp = cam.CFrame, cam.ViewportSize
+    local tanV = math.tan(math.rad(cam.FieldOfView) / 2)
+    local aspect = vp.X / vp.Y
+    local function manual(pos)
+        local v = cf:PointToObjectSpace(pos)
+        local z = -v.Z
+        if z <= 0 then return Vector3.new(0, 0, -1) end
+        return Vector3.new(
+            (v.X / (z * tanV * aspect) * 0.5 + 0.5) * vp.X,
+            (0.5 - v.Y / (z * tanV) * 0.5) * vp.Y,
+            z
+        )
+    end
     local function project(pos)
         local p = cache[pos]
         if not p then
-            p = cam:WorldToViewportPoint(pos)
+            p = CONFIG.MANUAL_PROJECTION and manual(pos) or cam:WorldToViewportPoint(pos)
             cache[pos] = p
         end
         return p
+    end
+    if not diagDone then
+        local _, any = next(points)
+        if any then
+            diagDone = true
+            local e, m = cam:WorldToViewportPoint(any.pos), manual(any.pos)
+            print(string.format("Lidar Draw: движок (%.0f, %.0f), вручную (%.0f, %.0f), разница (%.0f, %.0f), FOV %.1f, вьюпорт %dx%d",
+                e.X, e.Y, m.X, m.Y, e.X - m.X, e.Y - m.Y, cam.FieldOfView, vp.X, vp.Y))
+        end
     end
     local function segment(from, to)
         local a, b = project(from), project(to)
@@ -353,7 +416,8 @@ local function render()
                 line.Thickness = CONFIG.LINE_THICKNESS
                 pool[used] = line
             end
-            line.From, line.To = Vector2.new(a.X, a.Y), Vector2.new(b.X, b.Y)
+            line.From = mapPoint(a)
+            line.To = mapPoint(b)
             line.Visible = true
         end
     end
